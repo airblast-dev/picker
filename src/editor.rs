@@ -78,97 +78,99 @@ impl EditorState {
         });
 
         egui::CentralPanel::default().show(ctx, |ui| {
-            // ── Color swatch ─────────────────────────────────────────────
-            let (rect, _response) = ui.allocate_exact_size(
-                egui::Vec2::new(ui.available_width(), 60.0),
-                egui::Sense::hover(),
-            );
-            let (r, g, b) = self.cached_rgb;
-            ui.painter()
-                .rect_filled(rect, 4.0, egui::Color32::from_rgb(r, g, b));
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                // ── Color swatch ─────────────────────────────────────────
+                let (rect, _response) = ui.allocate_exact_size(
+                    egui::Vec2::new(ui.available_width(), 60.0),
+                    egui::Sense::hover(),
+                );
+                let (r, g, b) = self.cached_rgb;
+                ui.painter()
+                    .rect_filled(rect, 4.0, egui::Color32::from_rgb(r, g, b));
 
-            ui.add_space(8.0);
+                ui.add_space(8.0);
 
-            // ── Hex input with copy button ────────────────────────────────
-            ui.horizontal(|ui| {
-                ui.label("#");
-                let is_valid =
-                    self.hex_input.is_empty() || AppColor::from_hex(&self.hex_input).is_some();
-                let mut text_edit = egui::TextEdit::singleline(&mut self.hex_input)
-                    .desired_width(120.0)
-                    .font(egui::TextStyle::Monospace);
-                if !is_valid {
-                    text_edit = text_edit.text_color(egui::Color32::RED);
-                }
-                let hex_response = ui.add(text_edit);
-                if hex_response.changed() {
-                    if let Some(new_color) = AppColor::from_hex(&self.hex_input) {
-                        self.color = new_color;
-                        self.update_cache();
+                // ── Hex input with copy button ────────────────────────────────
+                ui.horizontal(|ui| {
+                    ui.label("#");
+                    let is_valid =
+                        self.hex_input.is_empty() || AppColor::from_hex(&self.hex_input).is_some();
+                    let mut text_edit = egui::TextEdit::singleline(&mut self.hex_input)
+                        .desired_width(ui.available_width() - 80.0)
+                        .font(egui::TextStyle::Monospace);
+                    if !is_valid {
+                        text_edit = text_edit.text_color(egui::Color32::RED);
                     }
-                }
-                if ui.button("Copy").clicked() {
-                    let hex = self.cached_hex.clone();
-                    if let Err(e) = self.copy_to_clipboard(&hex) {
-                        self.clipboard_error = Some(e);
+                    let hex_response = ui.add(text_edit);
+                    if hex_response.changed() {
+                        if let Some(new_color) = AppColor::from_hex(&self.hex_input) {
+                            self.color = new_color;
+                            self.update_cache();
+                        }
                     }
-                }
-            });
-
-            ui.add_space(8.0);
-
-            // ── Tab buttons ──────────────────────────────────────────────
-            ui.horizontal(|ui| {
-                let tabs = [
-                    (ColorSpace::Rgb, "RGB"),
-                    (ColorSpace::Hsl, "HSL"),
-                    (ColorSpace::Hsv, "HSV"),
-                    (ColorSpace::Oklch, "OKLCH"),
-                    (ColorSpace::Lab, "LAB"),
-                    (ColorSpace::Cmyk, "CMYK"),
-                ];
-                for (space, label) in tabs {
-                    if ui.selectable_label(self.active_tab == space, label).clicked() {
-                        self.active_tab = space;
-                    }
-                }
-            });
-
-            ui.separator();
-
-            // ── Sliders ──────────────────────────────────────────────────
-            match self.active_tab {
-                ColorSpace::Rgb => self.show_rgb_sliders(ui),
-                ColorSpace::Hsl => self.show_hsl_sliders(ui),
-                ColorSpace::Hsv => self.show_hsv_sliders(ui),
-                ColorSpace::Oklch => self.show_oklch_sliders(ui),
-                ColorSpace::Lab => self.show_lab_sliders(ui),
-                ColorSpace::Cmyk => self.show_cmyk_sliders(ui),
-            }
-
-            ui.add_space(8.0);
-
-            // ── Copy format buttons ───────────────────────────────────────
-            ui.horizontal(|ui| {
-                for (label, fmt) in COPY_ACTIONS {
-                    if ui.button(*label).clicked() {
-                        if let Err(e) = self.copy_to_clipboard(&fmt(&self.color)) {
+                    if ui.button("Copy").clicked() {
+                        let hex = self.cached_hex.clone();
+                        if let Err(e) = self.copy_to_clipboard(&hex) {
                             self.clipboard_error = Some(e);
                         }
                     }
+                });
+
+                ui.add_space(8.0);
+
+                // ── Tab buttons ──────────────────────────────────────────────
+                ui.horizontal(|ui| {
+                    let tabs = [
+                        (ColorSpace::Rgb, "RGB"),
+                        (ColorSpace::Hsl, "HSL"),
+                        (ColorSpace::Hsv, "HSV"),
+                        (ColorSpace::Oklch, "OKLCH"),
+                        (ColorSpace::Lab, "LAB"),
+                        (ColorSpace::Cmyk, "CMYK"),
+                    ];
+                    for (space, label) in tabs {
+                        if ui.selectable_label(self.active_tab == space, label).clicked() {
+                            self.active_tab = space;
+                        }
+                    }
+                });
+
+                ui.separator();
+
+                // ── Sliders ──────────────────────────────────────────────────
+                match self.active_tab {
+                    ColorSpace::Rgb => self.show_rgb_sliders(ui),
+                    ColorSpace::Hsl => self.show_hsl_sliders(ui),
+                    ColorSpace::Hsv => self.show_hsv_sliders(ui),
+                    ColorSpace::Oklch => self.show_oklch_sliders(ui),
+                    ColorSpace::Lab => self.show_lab_sliders(ui),
+                    ColorSpace::Cmyk => self.show_cmyk_sliders(ui),
+                }
+
+                ui.add_space(8.0);
+
+                // ── Copy format buttons ───────────────────────────────────────
+                ui.horizontal(|ui| {
+                    for (label, fmt) in COPY_ACTIONS {
+                        if ui.button(*label).clicked() {
+                            if let Err(e) = self.copy_to_clipboard(&fmt(&self.color)) {
+                                self.clipboard_error = Some(e);
+                            }
+                        }
+                    }
+                });
+
+                ui.add_space(8.0);
+
+                if let Some(err) = &self.clipboard_error {
+                    ui.colored_label(egui::Color32::RED, err);
+                }
+
+                // ── Done button ───────────────────────────────────────────────
+                if ui.button("Done").clicked() {
+                    done = true;
                 }
             });
-
-            ui.add_space(8.0);
-
-            if let Some(err) = &self.clipboard_error {
-                ui.colored_label(egui::Color32::RED, err);
-            }
-
-            // ── Done button ───────────────────────────────────────────────
-            if ui.button("Done").clicked() {
-                done = true;
-            }
         });
 
         if done {

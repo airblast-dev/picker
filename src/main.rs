@@ -43,6 +43,7 @@ fn apply_editor_viewport(ctx: &egui::Context, settings: &Settings) {
     ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::Vec2::new(size.0, size.1)));
     ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(true));
     ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+    ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::Vec2::new(250.0, 300.0)));
     if let Some(pos) = settings.editor_window_pos {
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::Pos2::new(pos.0, pos.1)));
     }
@@ -70,10 +71,15 @@ impl eframe::App for PickerApp {
             AppState::Editor(editor) => {
                 let action = editor.show(ctx);
                 if action == EditorAction::Done {
-                    let pos = ctx.input(|i| {
-                        i.viewport().outer_rect.map(|r| r.min)
+                    let (pos, size) = ctx.input(|i| {
+                        let outer = i.viewport().outer_rect;
+                        let inner = i.viewport().inner_rect;
+                        (outer.map(|r| r.min), inner.map(|r| r.size()))
                     });
                     self.settings.editor_window_pos = pos.map(|p| (p.x, p.y));
+                    if let Some(s) = size {
+                        self.settings.editor_window_size = (s.x, s.y);
+                    }
                     let _ = self.settings.save();
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
