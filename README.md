@@ -33,7 +33,6 @@ cargo build --release
 
 - `eframe` / `egui` — GUI framework
 - `libwayshot` — Wayland screen capture
-- `arboard` — Clipboard access
 - `palette` — Color space conversions
 
 ## License

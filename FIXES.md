@@ -100,7 +100,7 @@ const COPY_ACTIONS: &[(&str, fn(&AppColor) -> String)] = &[
 |------|-------|-------|--------|
 | `src/picker.rs` | 97–118 | Magnifier `Vec` + texture recreated every frame | Cache `TextureHandle` in `PickerState`; only regenerate when cursor pixel changes. Also reuse the `Vec<u8>` buffer. |
 | `src/picker.rs` | 138, 178–183 | Pixel sampled twice per pick (in `show()` and `picked_color()`) | Cache current `AppColor` in `PickerState` when cursor moves; `picked_color()` reads from cache. |
-| `src/editor.rs` | 19–23 | New `arboard::Clipboard` on every copy | Store `Option<arboard::Clipboard>` in `EditorState` and reuse. |
+| `src/editor.rs` | 19–23 | `arboard::Clipboard` conflicts with Wayland event loop | Use `ctx.copy_text()` from egui's built-in clipboard support |
 | `src/editor.rs` | 53, 62–63, 71–74, 116–127 | Redundant color conversions per frame | Cache hex string and RGB components in `EditorState`; update only when `self.color` changes. |
 | `src/picker.rs` | 91–93 | Magic numbers for magnifier size/zoom | Extract named constants (`MAGNIFIER_SIZE_PX`, `MAGNIFIER_ZOOM_FACTOR`). |
 
@@ -164,7 +164,7 @@ These are UI-heavy and tightly coupled to `egui`. After Phase 2 refactoring, the
 |------|-------|--------|
 | `src/capture.rs` | Hardcoded `WayshotConnection`, no trait abstraction | Introduce `trait ScreenCapture` and `struct WayshotCapture` so callers can inject mocks |
 | `src/color.rs` | `pub inner: Srgb<f32>` breaks encapsulation | Make field `pub(crate)` or private; expose only conversion methods |
-| `src/editor.rs` | `copy_to_clipboard` fails silently | Return `Result<(), String>` and surface errors in the UI (e.g., temporary status label) |
+| `src/editor.rs` | `copy_to_clipboard` fails silently | Switched to `ctx.copy_text()` which is handled by egui/Wayland integration |
 | `src/main.rs` | Manual CLI parsing | Adopt `clap` (derive feature) for robust, self-documenting CLI handling |
 | `src/picker.rs` | `take_buffer` is `#[allow(dead_code)]` | Remove dead code or document why it is retained |
 | `src/color.rs` | `to_hex_alpha` is `#[allow(dead_code)]` | Either consume it in the UI or delete it |

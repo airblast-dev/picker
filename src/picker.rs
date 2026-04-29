@@ -87,10 +87,10 @@ impl PickerState {
                 self.update_cursor(egui::Pos2::new(self.cursor.x + dx, self.cursor.y + dy));
             }
 
-            if i.pointer.delta() != egui::Vec2::ZERO {
-                if let Some(pos) = i.pointer.latest_pos() {
-                    self.update_cursor(egui::Pos2::new(pos.x * pps, pos.y * pps));
-                }
+            if i.pointer.delta() != egui::Vec2::ZERO
+                && let Some(pos) = i.pointer.latest_pos()
+            {
+                self.update_cursor(egui::Pos2::new(pos.x * pps, pos.y * pps));
             }
 
             if i.pointer.primary_clicked() {
@@ -104,26 +104,24 @@ impl PickerState {
     }
 
     fn sample_color_at_cursor(&self) -> AppColor {
-        let [r, g, b, _] = self.buffer.get_pixel(
-            self.cursor.x.round() as u32,
-            self.cursor.y.round() as u32,
-        );
+        let [r, g, b, _] = self
+            .buffer
+            .get_pixel(self.cursor.x.round() as u32, self.cursor.y.round() as u32);
         AppColor::from_rgb(r, g, b)
     }
 
     fn update_cursor(&mut self, pos: egui::Pos2) {
         self.cursor.x = pos.x.clamp(0.0, self.buffer.width.saturating_sub(1) as f32);
-        self.cursor.y = pos.y.clamp(0.0, self.buffer.height.saturating_sub(1) as f32);
+        self.cursor.y = pos
+            .y
+            .clamp(0.0, self.buffer.height.saturating_sub(1) as f32);
     }
 
     fn ensure_bg_texture(&mut self, ctx: &egui::Context) {
         if self.bg_texture.is_none() {
             let color_image = self.buffer.to_egui_color_image();
-            let texture = ctx.load_texture(
-                "screenshot",
-                color_image,
-                egui::TextureOptions::NEAREST,
-            );
+            let texture =
+                ctx.load_texture("screenshot", color_image, egui::TextureOptions::NEAREST);
             self.bg_texture = Some(texture);
         }
     }
@@ -144,7 +142,12 @@ impl PickerState {
             });
     }
 
-    fn render_magnifier(&mut self, ctx: &egui::Context, screen_rect: egui::Rect, pps: f32) -> (egui::Pos2, egui::Vec2) {
+    fn render_magnifier(
+        &mut self,
+        ctx: &egui::Context,
+        screen_rect: egui::Rect,
+        pps: f32,
+    ) -> (egui::Pos2, egui::Vec2) {
         let mg = MAGNIFIER_SIZE_PX;
         let half = mg / 2;
         let zoom = MAGNIFIER_ZOOM_FACTOR;
@@ -155,8 +158,12 @@ impl PickerState {
             self.mag_pixels.clear();
             for row in 0..mg {
                 for col in 0..mg {
-                    let px = (cx as i32 - half as i32 + col as i32).clamp(0, self.buffer.width.saturating_sub(1) as i32) as u32;
-                    let py = (cy as i32 - half as i32 + row as i32).clamp(0, self.buffer.height.saturating_sub(1) as i32) as u32;
+                    let px = (cx as i32 - half as i32 + col as i32)
+                        .clamp(0, self.buffer.width.saturating_sub(1) as i32)
+                        as u32;
+                    let py = (cy as i32 - half as i32 + row as i32)
+                        .clamp(0, self.buffer.height.saturating_sub(1) as i32)
+                        as u32;
                     let [r, g, b, a] = self.buffer.get_pixel(px, py);
                     self.mag_pixels.push(r);
                     self.mag_pixels.push(g);
@@ -198,12 +205,15 @@ impl PickerState {
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    let (rect, _) = ui.allocate_exact_size(
-                        egui::Vec2::new(24.0, 24.0),
-                        egui::Sense::hover(),
+                    let (rect, _) =
+                        ui.allocate_exact_size(egui::Vec2::new(24.0, 24.0), egui::Sense::hover());
+                    ui.painter()
+                        .rect_filled(rect, 2.0, egui::Color32::from_rgb(r, g, b));
+                    ui.painter().rect_stroke(
+                        rect,
+                        2.0,
+                        egui::Stroke::new(1.0, egui::Color32::WHITE),
                     );
-                    ui.painter().rect_filled(rect, 2.0, egui::Color32::from_rgb(r, g, b));
-                    ui.painter().rect_stroke(rect, 2.0, egui::Stroke::new(1.0, egui::Color32::WHITE));
                     ui.label(
                         egui::RichText::new(&hex)
                             .monospace()
@@ -221,13 +231,19 @@ impl PickerState {
             .fixed_pos(cursor_logical - egui::Vec2::new(12.0, 12.0))
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
-                let (rect, _) = ui.allocate_exact_size(
-                    egui::Vec2::new(24.0, 24.0),
-                    egui::Sense::hover(),
-                );
+                let (rect, _) =
+                    ui.allocate_exact_size(egui::Vec2::new(24.0, 24.0), egui::Sense::hover());
                 let painter = ui.painter();
-                painter.circle_stroke(rect.center(), 10.0, egui::Stroke::new(2.0, egui::Color32::WHITE));
-                painter.circle_stroke(rect.center(), 10.0, egui::Stroke::new(1.0, egui::Color32::BLACK));
+                painter.circle_stroke(
+                    rect.center(),
+                    10.0,
+                    egui::Stroke::new(2.0, egui::Color32::WHITE),
+                );
+                painter.circle_stroke(
+                    rect.center(),
+                    10.0,
+                    egui::Stroke::new(1.0, egui::Color32::BLACK),
+                );
             });
     }
 

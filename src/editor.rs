@@ -83,8 +83,8 @@ impl EditorState {
                     // ── Hex input with copy button ────────────────────────────────
                     ui.horizontal(|ui| {
                         ui.label("#");
-                        let is_valid =
-                            self.hex_input.is_empty() || AppColor::from_hex(&self.hex_input).is_some();
+                        let is_valid = self.hex_input.is_empty()
+                            || AppColor::from_hex(&self.hex_input).is_some();
                         let mut text_edit = egui::TextEdit::singleline(&mut self.hex_input)
                             .desired_width(ui.available_width() - 80.0)
                             .font(egui::TextStyle::Monospace);
@@ -116,7 +116,10 @@ impl EditorState {
                             (ColorSpace::Cmyk, "CMYK"),
                         ];
                         for (space, label) in tabs {
-                            if ui.selectable_label(self.active_tab == space, label).clicked() {
+                            if ui
+                                .selectable_label(self.active_tab == space, label)
+                                .clicked()
+                            {
                                 self.active_tab = space;
                             }
                         }
@@ -138,11 +141,11 @@ impl EditorState {
 
                     // ── Copy format buttons ───────────────────────────────────────
                     ui.horizontal(|ui| {
-for (label, fmt) in COPY_ACTIONS {
-                        if ui.button(*label).clicked() {
-                            ctx.copy_text(fmt(&self.color));
+                        for (label, fmt) in COPY_ACTIONS {
+                            if ui.button(*label).clicked() {
+                                ctx.copy_text(fmt(&self.color));
+                            }
                         }
-                    }
                     });
 
                     // ── Done button ───────────────────────────────────────────────
@@ -159,7 +162,7 @@ for (label, fmt) in COPY_ACTIONS {
         }
     }
 
-// ── Slider helpers ───────────────────────────────────────────────────
+    // ── Slider helpers ─────────────────────────────────────────────────
 
     fn sync_hex(&mut self) {
         self.hex_input = self.color.to_hex().trim_start_matches('#').to_string();
@@ -191,9 +194,24 @@ for (label, fmt) in COPY_ACTIONS {
     fn show_rgb_sliders(&mut self, ui: &mut egui::Ui) {
         let (r, g, b) = self.color.to_rgb_u8();
         let mut specs = vec![
-            SliderSpec { label: "R", value: r as f32, min: 0.0, max: 255.0 },
-            SliderSpec { label: "G", value: g as f32, min: 0.0, max: 255.0 },
-            SliderSpec { label: "B", value: b as f32, min: 0.0, max: 255.0 },
+            SliderSpec {
+                label: "R",
+                value: r as f32,
+                min: 0.0,
+                max: 255.0,
+            },
+            SliderSpec {
+                label: "G",
+                value: g as f32,
+                min: 0.0,
+                max: 255.0,
+            },
+            SliderSpec {
+                label: "B",
+                value: b as f32,
+                min: 0.0,
+                max: 255.0,
+            },
         ];
         self.show_slider_group(ui, &mut specs, |v| {
             AppColor::from_rgb(v[0].round() as u8, v[1].round() as u8, v[2].round() as u8)
@@ -203,9 +221,24 @@ for (label, fmt) in COPY_ACTIONS {
     fn show_hsl_sliders(&mut self, ui: &mut egui::Ui) {
         let (h, s, l) = self.color.to_hsl();
         let mut specs = vec![
-            SliderSpec { label: "H", value: h, min: 0.0, max: 360.0 },
-            SliderSpec { label: "S", value: s, min: 0.0, max: 100.0 },
-            SliderSpec { label: "L", value: l, min: 0.0, max: 100.0 },
+            SliderSpec {
+                label: "H",
+                value: h,
+                min: 0.0,
+                max: 360.0,
+            },
+            SliderSpec {
+                label: "S",
+                value: s,
+                min: 0.0,
+                max: 100.0,
+            },
+            SliderSpec {
+                label: "L",
+                value: l,
+                min: 0.0,
+                max: 100.0,
+            },
         ];
         self.show_slider_group(ui, &mut specs, |v| AppColor::from_hsl(v[0], v[1], v[2]));
     }
@@ -213,9 +246,24 @@ for (label, fmt) in COPY_ACTIONS {
     fn show_hsv_sliders(&mut self, ui: &mut egui::Ui) {
         let (h, s, v) = self.color.to_hsv();
         let mut specs = vec![
-            SliderSpec { label: "H", value: h, min: 0.0, max: 360.0 },
-            SliderSpec { label: "S", value: s, min: 0.0, max: 100.0 },
-            SliderSpec { label: "V", value: v, min: 0.0, max: 100.0 },
+            SliderSpec {
+                label: "H",
+                value: h,
+                min: 0.0,
+                max: 360.0,
+            },
+            SliderSpec {
+                label: "S",
+                value: s,
+                min: 0.0,
+                max: 100.0,
+            },
+            SliderSpec {
+                label: "V",
+                value: v,
+                min: 0.0,
+                max: 100.0,
+            },
         ];
         self.show_slider_group(ui, &mut specs, |v| AppColor::from_hsv(v[0], v[1], v[2]));
     }
@@ -223,9 +271,24 @@ for (label, fmt) in COPY_ACTIONS {
     fn show_oklch_sliders(&mut self, ui: &mut egui::Ui) {
         let (l, c, h) = self.color.to_oklch();
         let mut specs = vec![
-            SliderSpec { label: "L", value: l, min: 0.0, max: 1.0 },
-            SliderSpec { label: "C", value: c, min: 0.0, max: 0.4 },
-            SliderSpec { label: "H", value: h, min: 0.0, max: 360.0 },
+            SliderSpec {
+                label: "L",
+                value: l,
+                min: 0.0,
+                max: 1.0,
+            },
+            SliderSpec {
+                label: "C",
+                value: c,
+                min: 0.0,
+                max: 0.4,
+            },
+            SliderSpec {
+                label: "H",
+                value: h,
+                min: 0.0,
+                max: 360.0,
+            },
         ];
         self.show_slider_group(ui, &mut specs, |v| AppColor::from_oklch(v[0], v[1], v[2]));
     }
@@ -233,9 +296,24 @@ for (label, fmt) in COPY_ACTIONS {
     fn show_lab_sliders(&mut self, ui: &mut egui::Ui) {
         let (l, a, b) = self.color.to_lab();
         let mut specs = vec![
-            SliderSpec { label: "L", value: l, min: 0.0, max: 100.0 },
-            SliderSpec { label: "a", value: a, min: -128.0, max: 128.0 },
-            SliderSpec { label: "b", value: b, min: -128.0, max: 128.0 },
+            SliderSpec {
+                label: "L",
+                value: l,
+                min: 0.0,
+                max: 100.0,
+            },
+            SliderSpec {
+                label: "a",
+                value: a,
+                min: -128.0,
+                max: 128.0,
+            },
+            SliderSpec {
+                label: "b",
+                value: b,
+                min: -128.0,
+                max: 128.0,
+            },
         ];
         self.show_slider_group(ui, &mut specs, |v| AppColor::from_lab(v[0], v[1], v[2]));
     }
@@ -243,11 +321,33 @@ for (label, fmt) in COPY_ACTIONS {
     fn show_cmyk_sliders(&mut self, ui: &mut egui::Ui) {
         let (c, m, y, k) = self.color.to_cmyk();
         let mut specs = vec![
-            SliderSpec { label: "C", value: c, min: 0.0, max: 100.0 },
-            SliderSpec { label: "M", value: m, min: 0.0, max: 100.0 },
-            SliderSpec { label: "Y", value: y, min: 0.0, max: 100.0 },
-            SliderSpec { label: "K", value: k, min: 0.0, max: 100.0 },
+            SliderSpec {
+                label: "C",
+                value: c,
+                min: 0.0,
+                max: 100.0,
+            },
+            SliderSpec {
+                label: "M",
+                value: m,
+                min: 0.0,
+                max: 100.0,
+            },
+            SliderSpec {
+                label: "Y",
+                value: y,
+                min: 0.0,
+                max: 100.0,
+            },
+            SliderSpec {
+                label: "K",
+                value: k,
+                min: 0.0,
+                max: 100.0,
+            },
         ];
-        self.show_slider_group(ui, &mut specs, |v| AppColor::from_cmyk(v[0], v[1], v[2], v[3]));
+        self.show_slider_group(ui, &mut specs, |v| {
+            AppColor::from_cmyk(v[0], v[1], v[2], v[3])
+        });
     }
 }

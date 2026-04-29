@@ -4,11 +4,11 @@ mod editor;
 mod picker;
 mod settings;
 
+use clap::Parser;
 use color::AppColor;
 use editor::{EditorAction, EditorState};
 use picker::{PickerAction, PickerState};
 use settings::Settings;
-use clap::Parser;
 
 enum AppState {
     Picker(PickerState),
@@ -63,30 +63,34 @@ impl eframe::App for PickerApp {
                         let exe = match std::env::current_exe() {
                             Ok(e) => e,
                             Err(_) => {
-                                eprintln!("Failed to get executable path, falling back to in-app editor");
-                                let editor = EditorState::new(color, self.settings.default_color_space);
+                                eprintln!(
+                                    "Failed to get executable path, falling back to in-app editor"
+                                );
+                                let editor =
+                                    EditorState::new(color, self.settings.default_color_space);
                                 self.state = AppState::Editor(editor);
                                 return;
                             }
                         };
 
-                        match std::process::Command::new(&exe)
-                            .arg("-c")
-                            .arg(&hex)
-                            .spawn()
-                        {
+                        match std::process::Command::new(&exe).arg("-c").arg(&hex).spawn() {
                             Ok(_) => {
                                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                             }
                             Err(_) => {
-                                let editor = EditorState::new(color, self.settings.default_color_space);
+                                let editor =
+                                    EditorState::new(color, self.settings.default_color_space);
                                 self.state = AppState::Editor(editor);
                                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
                                 ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(true));
                                 ctx.send_viewport_cmd(egui::ViewportCommand::Resizable(true));
-                                ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(egui::Vec2::new(250.0, 300.0)));
+                                ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(
+                                    egui::Vec2::new(250.0, 300.0),
+                                ));
                                 let size = self.settings.editor_window_size;
-                                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::Vec2::new(size.0, size.1)));
+                                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(
+                                    egui::Vec2::new(size.0, size.1),
+                                ));
                             }
                         }
                     }

@@ -33,6 +33,7 @@ fn normalize_hue(h: f32) -> f32 {
     if h.is_nan() { 0.0 } else { h.rem_euclid(360.0) }
 }
 
+#[allow(clippy::wrong_self_convention)]
 impl AppColor {
     fn clamp_inner(inner: Srgb<f32>) -> Srgb<f32> {
         Srgb::new(

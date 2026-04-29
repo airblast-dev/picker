@@ -35,7 +35,7 @@ Step 8 — Complete
 ### Phase 3: Optimization
 - **Magnifier caching**: `TextureHandle` + `Vec<u8>` buffer + `last_cursor_px` cached in `PickerState`; only regenerates when cursor moves
 - **Color caching**: `current_color` cached in `PickerState`; `picked_color()` reads from cache
-- **Clipboard caching**: `Option<arboard::Clipboard>` stored in `EditorState`; reused across copies
+- **Clipboard**: Uses `egui::Context::copy_text()` for clipboard operations
 - **Hex/RGB caching**: `cached_rgb` and `cached_hex` in `EditorState`; updated via `update_cache()` on color changes
 - **Named constants**: `MAGNIFIER_SIZE_PX` and `MAGNIFIER_ZOOM_FACTOR` replace magic numbers
 

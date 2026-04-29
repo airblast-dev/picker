@@ -49,13 +49,11 @@ pub struct CaptureBuffer {
 
 /// Capture the first available Wayland output and return its pixel data.
 pub fn capture_screen() -> Result<CaptureBuffer, CaptureError> {
-    let conn = WayshotConnection::new()
-        .map_err(|e| CaptureError::ConnectionFailed(e.to_string()))?;
+    let conn =
+        WayshotConnection::new().map_err(|e| CaptureError::ConnectionFailed(e.to_string()))?;
 
     let outputs = conn.get_all_outputs();
-    let output = outputs
-        .first()
-        .ok_or(CaptureError::NoOutputFound)?;
+    let output = outputs.first().ok_or(CaptureError::NoOutputFound)?;
 
     let image = conn
         .screenshot_single_output(output, false)

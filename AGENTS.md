@@ -6,8 +6,8 @@ Wayland color picker (Rust + eframe/egui). Single binary, no sub-crates.
 
 - **Build**: `cargo build --release`
 - **Test**: `cargo test` (35 tests; pure unit tests only, no Wayland compositor needed)
-- **Lint**: `cargo clippy` — currently 15 warnings (all `wrong_self_convention` on `to_*` methods taking `&self` on `Copy` types; safe to ignore)
-- **Format**: `cargo fmt` — codebase has uncommitted formatting drift
+- **Lint**: `cargo clippy` — no warnings expected
+- **Format**: `cargo fmt`
 
 ## Architecture
 
@@ -17,7 +17,7 @@ Wayland color picker (Rust + eframe/egui). Single binary, no sub-crates.
 |---|---|
 | `main.rs` | App entry, `eframe::App` impl, state transitions |
 | `picker.rs` | Fullscreen color picker — captures screen, shows magnifier, returns picked color |
-| `editor.rs` | Color editor — sliders across 6 color spaces, copy buttons, hex input |
+| `editor.rs` | Color editor — sliders across 6 color spaces, copy buttons (via `ctx.copy_text`), hex input |
 | `color.rs` | `AppColor` (wraps `palette::Srgb<f32>`) + `ColorSpace` enum; all conversions |
 | `capture.rs` | Wayland screen capture via `libwayshot`; `CaptureBuffer` + `get_pixel` |
 | `settings.rs` | TOML persistence at `~/.config/picker/settings.toml`; `load_from`/`save_to` for testable I/O |
