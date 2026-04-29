@@ -28,28 +28,11 @@ pub struct EditorState {
     color: AppColor,
     active_tab: ColorSpace,
     hex_input: String,
-    clipboard: Option<arboard::Clipboard>,
-    clipboard_error: Option<String>,
     cached_rgb: (u8, u8, u8),
     cached_hex: String,
 }
 
 impl EditorState {
-    fn copy_to_clipboard(&mut self, text: &str) -> Result<(), String> {
-        if self.clipboard.is_none() {
-            self.clipboard = Some(arboard::Clipboard::new().map_err(|e| e.to_string())?);
-        }
-        if let Some(clipboard) = &mut self.clipboard {
-            clipboard.set_text(text.to_string()).map_err(|e| e.to_string())?;
-        }
-        Ok(())
-    }
-
-    fn update_cache(&mut self) {
-        self.cached_rgb = self.color.to_rgb_u8();
-        self.cached_hex = self.color.to_hex();
-    }
-
     pub fn new(color: AppColor, default_color_space: ColorSpace) -> Self {
         let active_tab = default_color_space;
         let hex_input = color.to_hex_without_hash();
@@ -57,8 +40,6 @@ impl EditorState {
             color,
             active_tab,
             hex_input,
-            clipboard: None,
-            clipboard_error: None,
             cached_rgb: (0, 0, 0),
             cached_hex: String::new(),
         };
@@ -66,8 +47,12 @@ impl EditorState {
         state
     }
 
+    fn update_cache(&mut self) {
+        self.cached_rgb = self.color.to_rgb_u8();
+        self.cached_hex = self.color.to_hex();
+    }
+
     pub fn show(&mut self, ctx: &egui::Context) -> EditorAction {
-        self.clipboard_error = None;
         let mut done = false;
 
         // Keyboard shortcuts
@@ -114,10 +99,7 @@ impl EditorState {
                             self.update_cache();
                         }
                         if ui.button("Copy").clicked() {
-                            let hex = self.cached_hex.clone();
-                            if let Err(e) = self.copy_to_clipboard(&hex) {
-                                self.clipboard_error = Some(e);
-                            }
+                            ctx.copy_text(self.cached_hex.clone());
                         }
                     });
 
@@ -156,18 +138,12 @@ impl EditorState {
 
                     // ── Copy format buttons ───────────────────────────────────────
                     ui.horizontal(|ui| {
-                        for (label, fmt) in COPY_ACTIONS {
-                            if ui.button(*label).clicked()
-                                && let Err(e) = self.copy_to_clipboard(&fmt(&self.color))
-                            {
-                                self.clipboard_error = Some(e);
-                            }
+for (label, fmt) in COPY_ACTIONS {
+                        if ui.button(*label).clicked() {
+                            ctx.copy_text(fmt(&self.color));
                         }
-                    });
-
-                    if let Some(err) = &self.clipboard_error {
-                        ui.colored_label(egui::Color32::RED, err);
                     }
+                    });
 
                     // ── Done button ───────────────────────────────────────────────
                     if ui.button("Done").clicked() {

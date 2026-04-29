@@ -8,10 +8,11 @@ eframe = "0.29"
 egui = "0.29"
 palette = "0.7"
 libwayshot = "0.3"
-arboard = "3.4"
+
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
 dirs = "5"
+clap = { version = "4.6.1", features = ["derive"] }
 
 [dev-dependencies]
 approx = "0.5"

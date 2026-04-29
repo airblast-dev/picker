@@ -8,6 +8,7 @@ use color::AppColor;
 use editor::{EditorAction, EditorState};
 use picker::{PickerAction, PickerState};
 use settings::Settings;
+use clap::Parser;
 
 enum AppState {
     Picker(PickerState),
@@ -70,7 +71,7 @@ impl eframe::App for PickerApp {
                         };
 
                         match std::process::Command::new(&exe)
-                            .arg("--color")
+                            .arg("-c")
                             .arg(&hex)
                             .spawn()
                         {
@@ -127,34 +128,31 @@ impl eframe::App for PickerApp {
     }
 }
 
+#[derive(clap::Parser)]
+#[command(
+    name = "picker",
+    about = "Wayland color picker",
+    after_help = "In picker mode, click to pick a color, Escape to cancel.\n\
+                  In the editor, press Enter/Done to confirm, Escape to cancel.\n\n\
+                  Settings are saved to ~/.config/picker/settings.toml\n\n\
+                  To make the editor float on tiling compositors, add a window rule:\n\
+                    Hyprland: windowrulev2 = float, class:^picker$\n\
+                    Sway:     for_window [app_id=\"picker\"] floating enable"
+)]
+struct Cli {
+    /// Open editor directly with the specified hex color (e.g. FF0080)
+    #[arg(short, long)]
+    color: Option<String>,
+}
+
 fn main() -> eframe::Result<()> {
-    let args: Vec<String> = std::env::args().collect();
+    let cli = Cli::parse();
 
-    if args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("picker — Wayland color picker");
-        println!();
-        println!("USAGE:");
-        println!("    picker              Start in picker mode (default)");
-        println!("    picker --color HEX  Start in editor mode with the given hex color");
-        println!();
-        println!("OPTIONS:");
-        println!("    --color HEX         Open editor directly with the specified color (e.g. FF0080)");
-        println!("    -h, --help          Show this help message");
-        println!();
-        println!("In picker mode, click to pick a color, Escape to cancel.");
-        println!("In the editor, press Enter/Done to confirm, Escape to cancel.");
-        println!();
-        println!("Settings are saved to ~/.config/picker/settings.toml");
-        println!();
-        println!("To make the editor float on tiling compositors, add a window rule:");
-        println!("  Hyprland: windowrulev2 = float, class:^picker$");
-        println!("  Sway:     for_window [app_id=\"picker\"] floating enable");
-        std::process::exit(0);
-    }
-
-    if let Some(color_idx) = args.iter().position(|a| a == "--color") {
-        let hex = args.get(color_idx + 1).cloned().unwrap_or_default();
-        let color = AppColor::from_hex(&hex).unwrap_or_else(|| AppColor::from_rgb(0, 0, 0));
+    if let Some(hex) = cli.color {
+        let color = AppColor::from_hex(&hex).unwrap_or_else(|| {
+            eprintln!("Warning: invalid hex color '{hex}', defaulting to black");
+            AppColor::from_rgb(0, 0, 0)
+        });
         let settings = Settings::load().unwrap_or_default();
         let size = settings.editor_window_size;
 
