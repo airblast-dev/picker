@@ -1,6 +1,7 @@
 mod capture;
 mod color;
 mod config;
+mod daemon;
 mod editor;
 mod picker;
 mod settings;
@@ -24,6 +25,7 @@ struct PickerApp {
     state: AppState,
     settings: Settings,
     editor_color: Option<AppColor>,
+    pick_output: bool,
 }
 
 fn setup_visuals(ctx: &egui::Context, theme: Theme) {
@@ -80,31 +82,6 @@ fn adjust_alpha(color: egui::Color32, alpha: f32) -> egui::Color32 {
 }
 
 impl PickerApp {
-    fn new_picker() -> Self {
-        let settings = Settings::load().unwrap_or_default();
-        match capture::capture_screen() {
-            Ok(buffer) => {
-                let picker_state = PickerState::new(
-                    buffer,
-                    settings.sampling_mode,
-                    settings.sample_radius,
-                    settings.magnifier_zoom,
-                    settings.magnifier_size,
-                );
-                Self {
-                    state: AppState::Picker(picker_state),
-                    settings,
-                    editor_color: None,
-                }
-            }
-            Err(e) => Self {
-                state: AppState::Error(e.to_string()),
-                settings,
-                editor_color: None,
-            },
-        }
-    }
-
     fn new_editor(color: AppColor) -> Self {
         let settings = Settings::load().unwrap_or_default();
         let editor = EditorState::new(
@@ -116,6 +93,7 @@ impl PickerApp {
             state: AppState::Editor(editor),
             settings,
             editor_color: Some(color),
+            pick_output: false,
         }
     }
 }
@@ -142,6 +120,13 @@ impl eframe::App for PickerApp {
                                 self.settings.color_history.remove(0);
                             }
                             let _ = self.settings.save();
+                        }
+
+                        // pick-output mode: print hex to stdout and exit
+                        if self.pick_output {
+                            println!("{hex}");
+                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                            return;
                         }
 
                         // Direct copy mode
@@ -319,16 +304,77 @@ impl eframe::App for PickerApp {
                   Settings are saved to ~/.config/picker/settings.toml\n\n\
                   To make the editor float on tiling compositors, add a window rule:\n\
                     Hyprland: windowrulev2 = float, class:^picker$\n\
-                    Sway:     for_window [app_id=\"picker\"] floating enable"
+                    Sway:     for_window [app_id=\"picker\"] floating enable\n\n\
+                  Daemon mode:\n\
+                    picker --daemon              Start the daemon (listens on a Unix socket)\n\
+                    picker --pick-remote         Trigger a pick via the running daemon\n\
+                    picker --ping                Check if the daemon is running\n\n\
+                  Compositor keybind examples:\n\
+                    Sway:     bindsym $mod+c exec picker --pick-remote\n\
+                    Hyprland: bind = SUPER, c, exec, picker --pick-remote"
 )]
 struct Cli {
     /// Open editor directly with the specified hex color (e.g. FF0080)
     #[arg(short, long)]
     color: Option<String>,
+
+    /// Start as a daemon, listening for pick requests on a Unix socket
+    #[arg(long)]
+    daemon: bool,
+
+    /// Trigger a pick via a running daemon and print the hex color to stdout
+    #[arg(long)]
+    pick_remote: bool,
+
+    /// Check if the daemon is running
+    #[arg(long)]
+    ping: bool,
+
+    /// Run picker and print hex result to stdout (used internally by daemon)
+    #[arg(long, hide = true)]
+    pick_output: bool,
 }
 
 fn main() -> eframe::Result<()> {
     let cli = Cli::parse();
+
+    if cli.daemon {
+        match daemon::run_daemon() {
+            Ok(()) => std::process::exit(0),
+            Err(e) => {
+                eprintln!("picker daemon error: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+
+    if cli.ping {
+        let socket = daemon::socket_path();
+        match daemon::send_ping(&socket) {
+            Ok(()) => {
+                println!("daemon is running");
+                std::process::exit(0);
+            }
+            Err(e) => {
+                eprintln!("daemon not reachable: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+
+    if cli.pick_remote {
+        let socket = daemon::socket_path();
+        match daemon::send_pick(&socket) {
+            Ok(hex) => {
+                println!("{hex}");
+                std::process::exit(0);
+            }
+            Err(e) => {
+                eprintln!("pick failed: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
 
     if let Some(hex) = cli.color {
         let color = AppColor::from_hex(&hex).unwrap_or_else(|| {
@@ -355,17 +401,43 @@ fn main() -> eframe::Result<()> {
         );
     }
 
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_fullscreen(true)
-            .with_decorations(false)
-            .with_app_id("picker"),
-        ..Default::default()
-    };
+    let pick_output = cli.pick_output;
 
-    eframe::run_native(
-        "Color Picker",
-        options,
-        Box::new(|_cc| Ok(Box::new(PickerApp::new_picker()))),
-    )
+    match capture::capture_screen() {
+        Ok(buffer) => {
+            let settings = Settings::load().unwrap_or_default();
+            let picker_state = PickerState::new(
+                buffer,
+                settings.sampling_mode,
+                settings.sample_radius,
+                settings.magnifier_zoom,
+                settings.magnifier_size,
+            );
+
+            let options = eframe::NativeOptions {
+                viewport: egui::ViewportBuilder::default()
+                    .with_fullscreen(true)
+                    .with_decorations(false)
+                    .with_app_id("picker"),
+                ..Default::default()
+            };
+
+            eframe::run_native(
+                "Color Picker",
+                options,
+                Box::new(move |_cc| {
+                    Ok(Box::new(PickerApp {
+                        state: AppState::Picker(picker_state),
+                        settings,
+                        editor_color: None,
+                        pick_output,
+                    }))
+                }),
+            )
+        }
+        Err(e) => {
+            eprintln!("Error: {e}");
+            std::process::exit(1);
+        }
+    }
 }

@@ -31,7 +31,13 @@ pub struct EditorState {
     cached_rgb: (u8, u8, u8),
     cached_hex: String,
     color_history: Vec<String>,
+    undo_stack: Vec<AppColor>,
+    redo_stack: Vec<AppColor>,
+    color_at_frame_start: AppColor,
+    is_undo_redo: bool,
 }
+
+const MAX_UNDO: usize = 50;
 
 impl EditorState {
     pub fn new(
@@ -41,6 +47,7 @@ impl EditorState {
     ) -> Self {
         let active_tab = default_color_space;
         let hex_input = color.to_hex_without_hash();
+        let color_at_frame_start = color;
         let mut state = Self {
             color,
             active_tab,
@@ -48,6 +55,10 @@ impl EditorState {
             cached_rgb: (0, 0, 0),
             cached_hex: String::new(),
             color_history,
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
+            color_at_frame_start,
+            is_undo_redo: false,
         };
         state.update_cache();
         state
@@ -66,9 +77,19 @@ impl EditorState {
         let mut done = false;
         let mut action = EditorAction::None;
 
+        self.color_at_frame_start = self.color;
+
         ui.ctx().input(|i| {
             if i.key_pressed(egui::Key::Escape) || i.key_pressed(egui::Key::Enter) {
                 done = true;
+            }
+            if i.key_pressed(egui::Key::Z) && i.modifiers.ctrl && !i.modifiers.shift {
+                self.undo();
+            }
+            if i.key_pressed(egui::Key::Y) && i.modifiers.ctrl
+                || (i.key_pressed(egui::Key::Z) && i.modifiers.ctrl && i.modifiers.shift)
+            {
+                self.redo();
             }
         });
 
@@ -111,6 +132,15 @@ impl EditorState {
                     self.show_action_buttons(ui, &mut done, &mut action);
                 });
         });
+
+        if self.color != self.color_at_frame_start && !self.is_undo_redo {
+            self.undo_stack.push(self.color_at_frame_start);
+            if self.undo_stack.len() > MAX_UNDO {
+                self.undo_stack.remove(0);
+            }
+            self.redo_stack.clear();
+        }
+        self.is_undo_redo = false;
 
         if done { EditorAction::Done } else { action }
     }
@@ -336,6 +366,24 @@ impl EditorState {
     fn sync_hex(&mut self) {
         self.hex_input = self.color.to_hex().trim_start_matches('#').to_string();
         self.update_cache();
+    }
+
+    fn undo(&mut self) {
+        if let Some(prev) = self.undo_stack.pop() {
+            self.redo_stack.push(self.color);
+            self.color = prev;
+            self.sync_hex();
+            self.is_undo_redo = true;
+        }
+    }
+
+    fn redo(&mut self) {
+        if let Some(next) = self.redo_stack.pop() {
+            self.undo_stack.push(self.color);
+            self.color = next;
+            self.sync_hex();
+            self.is_undo_redo = true;
+        }
     }
 
     fn show_rgb_sliders(&mut self, ui: &mut egui::Ui) {

@@ -13,7 +13,7 @@ pub enum ColorSpace {
     Cmyk,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AppColor {
     inner: Srgb<f32>,
 }

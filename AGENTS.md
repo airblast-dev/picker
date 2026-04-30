@@ -1,38 +1,48 @@
 # Picker — Agent Notes
 
-Wayland color picker (Rust + eframe/egui). Single binary, no sub-crates.
+## Build & Verify
 
-## Commands
+```
+cargo build
+cargo test                  # 46 tests, all inline #[cfg(test)] modules
+cargo clippy -- -D warnings # warnings treated as errors
+cargo fmt -- --check
+```
 
-- **Build**: `cargo build --release`
-- **Test**: `cargo test` (35 tests; pure unit tests only, no Wayland compositor needed)
-- **Lint**: `cargo clippy` — no warnings expected
-- **Format**: `cargo fmt`
+Run `cargo clippy -- -D warnings` (not just `cargo clippy`) — the `-D warnings` flag is required.
 
 ## Architecture
 
-`src/main.rs` drives a state machine: `AppState::Picker → Editor | Error → close`.
+Single-crate Rust binary (edition 2024). Wayland-only color picker.
+
+**App state machine** (in `main.rs`): `Picker → Editor → Config → Editor`. Each state is a separate module with a `show()` method returning an action enum.
 
 | Module | Role |
 |---|---|
-| `main.rs` | App entry, `eframe::App` impl, state transitions |
-| `picker.rs` | Fullscreen color picker — captures screen, shows magnifier, returns picked color |
-| `editor.rs` | Color editor — sliders across 6 color spaces, copy buttons (via `ctx.copy_text`), hex input |
-| `color.rs` | `AppColor` (wraps `palette::Srgb<f32>`) + `ColorSpace` enum; all conversions |
-| `capture.rs` | Wayland screen capture via `libwayshot`; `CaptureBuffer` + `get_pixel` |
-| `settings.rs` | TOML persistence at `~/.config/picker/settings.toml`; `load_from`/`save_to` for testable I/O |
+| `main.rs` | `eframe::App` impl, state machine dispatch, CLI via `clap` |
+| `picker.rs` | Fullscreen screen capture overlay, magnifier, sampling modes |
+| `editor.rs` | Color editor with sliders across 6 color spaces, copy buttons |
+| `config.rs` | Settings UI (theme, accent, magnifier, sampling, direct copy) |
+| `color.rs` | `AppColor` type wrapping `palette::Srgb`, all color space conversions |
+| `color_blind.rs` | Color blindness simulation (Viénot matrices) |
+| `capture.rs` | `CaptureBuffer` wrapping `libwayshot` |
+| `settings.rs` | Settings persistence at `~/.config/picker/settings.toml` |
+| `style.rs` | Shared egui styling constants (`card_frame`, `accent_button`) |
+| `daemon.rs` | Unix socket daemon (`--daemon`, `--pick-remote`, `--ping`) |
 
-## Key Conventions
+## Testing Quirks
 
-- **`AppColor` is `Copy`** — methods use `&self` despite being `Copy` (clippy warns; deliberate for API consistency with `palette` crate).
-- **Color spaces use mixed scales**: HSL/HSV hue 0–360, S/L/V 0–100; OKLCH L 0–1, C 0–0.4, H 0–360; CMYK all 0–100.
-- **CMYK round-trips are inherently lossy** — same RGB can map to multiple CMYK values. Tests verify RGB stability instead.
-- **Slider rendering** uses declarative `SliderSpec` + `show_slider_group()` — add new color spaces there.
-- **`CaptureBuffer::get_pixel`** returns `[0,0,0,255]` (opaque black) for out-of-bounds; not an error.
-- **`normalize_hue()`** converts NaN to 0.0 and wraps via `rem_euclid(360.0)` — achromatic colors produce NaN hues from `palette`.
+- No `tests/` directory — all tests are `#[cfg(test)] mod tests` inline in source files.
+- `capture.rs` tests use a synthetic `CaptureBuffer`; `capture_screen()` requires a running Wayland compositor and will fail headless.
+- Settings tests use `load_from(path)` / `save_to(path)` with `tempfile::tempdir()` — never write to real config.
+- `approx` crate for float assertions in color round-trip tests.
 
-## Testing Gotchas
+## Wayland Dependency
 
-- `settings` tests use `load_from`/`save_to` with `tempfile::tempdir()` to avoid writing to real config.
-- `capture` module cannot be tested without a running Wayland compositor; only `CaptureBuffer` methods are unit-tested.
-- `approx::assert_relative_eq!` is used for float comparisons (dev-dep `approx`).
+`libwayshot` requires a running Wayland compositor. The app cannot start in headless/X11 environments. Capture-related code cannot be manually tested without Wayland.
+
+## Reference Docs
+
+- `FIXES.md` — improvement plan (phased: bugs → refactor → optimize → test → arch)
+- `PROGRESS.md` — feature implementation checklist (all stages complete)
+- `features/` — feature specs (configuration window, area sampling, QOL features)
