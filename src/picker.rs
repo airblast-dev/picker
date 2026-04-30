@@ -78,9 +78,9 @@ impl PickerState {
         self.render_background(ctx, screen_rect, pps);
         let (mag_pos, mag_size) = self.render_magnifier(ctx, screen_rect, pps);
         self.render_hex_label(ctx, mag_pos, mag_size);
-        self.render_cursor_indicator(ctx, pps);
         self.render_hud(ctx, screen_rect);
         self.render_overlays(ctx, pps);
+        self.render_cursor_indicator(ctx, pps);
 
         action
     }
@@ -413,63 +413,59 @@ impl PickerState {
     fn render_cursor_indicator(&self, ctx: &egui::Context, pps: f32) {
         let cursor_logical = egui::Pos2::new(self.cursor.x / pps, self.cursor.y / pps);
 
-        egui::Area::new(egui::Id::new("cursor_indicator"))
-            .fixed_pos(cursor_logical - egui::Vec2::new(12.0, 12.0))
-            .order(egui::Order::Foreground)
-            .show(ctx, |ui| {
-                let (rect, _) =
-                    ui.allocate_exact_size(egui::Vec2::new(24.0, 24.0), egui::Sense::hover());
-                let center = rect.center();
-                let arm = 10.0;
-                let gap = 2.0;
+        let painter = ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Foreground,
+            egui::Id::new("cursor_indicator"),
+        ));
 
-                let p = ui.painter();
-                p.line_segment(
-                    [
-                        egui::Pos2::new(center.x - arm - 1.0, center.y),
-                        egui::Pos2::new(center.x + arm + 1.0, center.y),
-                    ],
-                    egui::Stroke::new(3.0, egui::Color32::from_black_alpha(180)),
-                );
-                p.line_segment(
-                    [
-                        egui::Pos2::new(center.x, center.y - arm - 1.0),
-                        egui::Pos2::new(center.x, center.y + arm + 1.0),
-                    ],
-                    egui::Stroke::new(3.0, egui::Color32::from_black_alpha(180)),
-                );
+        let arm = 10.0;
+        let gap = 2.0;
 
-                p.line_segment(
-                    [
-                        egui::Pos2::new(center.x - arm, center.y),
-                        egui::Pos2::new(center.x - gap, center.y),
-                    ],
-                    egui::Stroke::new(1.5, egui::Color32::WHITE),
-                );
-                p.line_segment(
-                    [
-                        egui::Pos2::new(center.x + gap, center.y),
-                        egui::Pos2::new(center.x + arm, center.y),
-                    ],
-                    egui::Stroke::new(1.5, egui::Color32::WHITE),
-                );
-                p.line_segment(
-                    [
-                        egui::Pos2::new(center.x, center.y - arm),
-                        egui::Pos2::new(center.x, center.y - gap),
-                    ],
-                    egui::Stroke::new(1.5, egui::Color32::WHITE),
-                );
-                p.line_segment(
-                    [
-                        egui::Pos2::new(center.x, center.y + gap),
-                        egui::Pos2::new(center.x, center.y + arm),
-                    ],
-                    egui::Stroke::new(1.5, egui::Color32::WHITE),
-                );
+        painter.line_segment(
+            [
+                egui::Pos2::new(cursor_logical.x - arm - 1.0, cursor_logical.y),
+                egui::Pos2::new(cursor_logical.x + arm + 1.0, cursor_logical.y),
+            ],
+            egui::Stroke::new(3.0, egui::Color32::from_black_alpha(180)),
+        );
+        painter.line_segment(
+            [
+                egui::Pos2::new(cursor_logical.x, cursor_logical.y - arm - 1.0),
+                egui::Pos2::new(cursor_logical.x, cursor_logical.y + arm + 1.0),
+            ],
+            egui::Stroke::new(3.0, egui::Color32::from_black_alpha(180)),
+        );
 
-                p.circle_filled(center, 1.5, egui::Color32::WHITE);
-            });
+        painter.line_segment(
+            [
+                egui::Pos2::new(cursor_logical.x - arm, cursor_logical.y),
+                egui::Pos2::new(cursor_logical.x - gap, cursor_logical.y),
+            ],
+            egui::Stroke::new(1.5, egui::Color32::WHITE),
+        );
+        painter.line_segment(
+            [
+                egui::Pos2::new(cursor_logical.x + gap, cursor_logical.y),
+                egui::Pos2::new(cursor_logical.x + arm, cursor_logical.y),
+            ],
+            egui::Stroke::new(1.5, egui::Color32::WHITE),
+        );
+        painter.line_segment(
+            [
+                egui::Pos2::new(cursor_logical.x, cursor_logical.y - arm),
+                egui::Pos2::new(cursor_logical.x, cursor_logical.y - gap),
+            ],
+            egui::Stroke::new(1.5, egui::Color32::WHITE),
+        );
+        painter.line_segment(
+            [
+                egui::Pos2::new(cursor_logical.x, cursor_logical.y + gap),
+                egui::Pos2::new(cursor_logical.x, cursor_logical.y + arm),
+            ],
+            egui::Stroke::new(1.5, egui::Color32::WHITE),
+        );
+
+        painter.circle_filled(cursor_logical, 1.5, egui::Color32::WHITE);
     }
 
     fn render_hud(&self, ctx: &egui::Context, screen_rect: egui::Rect) {
