@@ -1,24 +1,47 @@
 mod capture;
 mod color;
+mod config;
 mod editor;
 mod picker;
 mod settings;
 
 use clap::Parser;
 use color::AppColor;
+use config::{ConfigAction, ConfigState};
 use editor::{EditorAction, EditorState};
 use picker::{PickerAction, PickerState};
-use settings::Settings;
+use settings::{Settings, Theme};
 
 enum AppState {
     Picker(PickerState),
     Editor(EditorState),
+    Config(ConfigState),
     Error(String),
 }
 
 struct PickerApp {
     state: AppState,
     settings: Settings,
+    editor_color: Option<AppColor>,
+}
+
+fn setup_visuals(ctx: &egui::Context, theme: Theme) {
+    let visuals = match theme {
+        Theme::Dark => egui::Visuals::dark(),
+        Theme::Light => egui::Visuals::light(),
+        Theme::System => egui::Visuals::dark(),
+    };
+    ctx.set_visuals(visuals);
+}
+
+fn apply_accent_color(ctx: &egui::Context, accent_color: Option<(u8, u8, u8)>) {
+    if let Some((r, g, b)) = accent_color {
+        let mut visuals = ctx.global_style().visuals.clone();
+        let c = egui::Color32::from_rgb(r, g, b);
+        visuals.selection.bg_fill = c;
+        visuals.hyperlink_color = c;
+        ctx.set_visuals(visuals);
+    }
 }
 
 impl PickerApp {
@@ -26,31 +49,47 @@ impl PickerApp {
         let settings = Settings::load().unwrap_or_default();
         match capture::capture_screen() {
             Ok(buffer) => {
-                let picker_state = PickerState::new(buffer);
+                let picker_state = PickerState::new(
+                    buffer,
+                    settings.sampling_mode,
+                    settings.sample_radius,
+                    settings.magnifier_zoom,
+                    settings.magnifier_size,
+                );
                 Self {
                     state: AppState::Picker(picker_state),
                     settings,
+                    editor_color: None,
                 }
             }
             Err(e) => Self {
                 state: AppState::Error(e.to_string()),
                 settings,
+                editor_color: None,
             },
         }
     }
 
     fn new_editor(color: AppColor) -> Self {
         let settings = Settings::load().unwrap_or_default();
-        let editor = EditorState::new(color, settings.default_color_space);
+        let editor = EditorState::new(
+            color,
+            settings.default_color_space,
+            settings.color_history.clone(),
+        );
         Self {
             state: AppState::Editor(editor),
             settings,
+            editor_color: Some(color),
         }
     }
 }
 
 impl eframe::App for PickerApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        setup_visuals(ui.ctx(), self.settings.theme);
+        apply_accent_color(ui.ctx(), self.settings.accent_color);
+
         match &mut self.state {
             AppState::Picker(picker) => {
                 let action = picker.show(ui.ctx());
@@ -60,15 +99,52 @@ impl eframe::App for PickerApp {
                         let color = picker.picked_color();
                         let hex = color.to_hex_without_hash();
 
+                        // Push to color history
+                        let hex_with_hash = color.to_hex();
+                        if !self.settings.color_history.contains(&hex_with_hash) {
+                            self.settings.color_history.push(hex_with_hash);
+                            if self.settings.color_history.len() > self.settings.max_history {
+                                self.settings.color_history.remove(0);
+                            }
+                            let _ = self.settings.save();
+                        }
+
+                        // Direct copy mode
+                        if let Some(fmt) = self.settings.direct_copy_format {
+                            let text = color.to_format(fmt);
+                            ui.ctx().copy_text(text);
+                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                            return;
+                        }
+
+                        // Normal mode: spawn editor
                         let exe = match std::env::current_exe() {
                             Ok(e) => e,
                             Err(_) => {
                                 eprintln!(
                                     "Failed to get executable path, falling back to in-app editor"
                                 );
-                                let editor =
-                                    EditorState::new(color, self.settings.default_color_space);
+                                let editor = EditorState::new(
+                                    color,
+                                    self.settings.default_color_space,
+                                    self.settings.color_history.clone(),
+                                );
                                 self.state = AppState::Editor(editor);
+                                self.editor_color = Some(color);
+                                ui.ctx()
+                                    .send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+                                ui.ctx()
+                                    .send_viewport_cmd(egui::ViewportCommand::Decorations(true));
+                                ui.ctx()
+                                    .send_viewport_cmd(egui::ViewportCommand::Resizable(true));
+                                ui.ctx()
+                                    .send_viewport_cmd(egui::ViewportCommand::MinInnerSize(
+                                        egui::Vec2::new(250.0, 300.0),
+                                    ));
+                                let size = self.settings.editor_window_size;
+                                ui.ctx().send_viewport_cmd(egui::ViewportCommand::InnerSize(
+                                    egui::Vec2::new(size.0, size.1),
+                                ));
                                 return;
                             }
                         };
@@ -78,9 +154,13 @@ impl eframe::App for PickerApp {
                                 ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                             }
                             Err(_) => {
-                                let editor =
-                                    EditorState::new(color, self.settings.default_color_space);
+                                let editor = EditorState::new(
+                                    color,
+                                    self.settings.default_color_space,
+                                    self.settings.color_history.clone(),
+                                );
                                 self.state = AppState::Editor(editor);
+                                self.editor_color = Some(color);
                                 ui.ctx()
                                     .send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
                                 ui.ctx()
@@ -105,18 +185,66 @@ impl eframe::App for PickerApp {
             }
             AppState::Editor(editor) => {
                 let action = editor.show(ui);
-                if action == EditorAction::Done {
-                    let (pos, size) = ui.ctx().input(|i| {
-                        let outer = i.viewport().outer_rect;
-                        let inner = i.viewport().inner_rect;
-                        (outer.map(|r| r.min), inner.map(|r| r.size()))
-                    });
-                    self.settings.editor_window_pos = pos.map(|p| (p.x, p.y));
-                    if let Some(s) = size {
-                        self.settings.editor_window_size = (s.x, s.y);
+                match action {
+                    EditorAction::Done => {
+                        let (pos, size) = ui.ctx().input(|i| {
+                            let outer = i.viewport().outer_rect;
+                            let inner = i.viewport().inner_rect;
+                            (outer.map(|r| r.min), inner.map(|r| r.size()))
+                        });
+                        self.settings.editor_window_pos = pos.map(|p| (p.x, p.y));
+                        if let Some(s) = size {
+                            self.settings.editor_window_size = (s.x, s.y);
+                        }
+                        let _ = self.settings.save();
+                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                     }
-                    let _ = self.settings.save();
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                    EditorAction::OpenSettings => {
+                        self.editor_color = Some(editor.color());
+                        let config = ConfigState::new(self.settings.clone());
+                        self.state = AppState::Config(config);
+                    }
+                    EditorAction::None => {}
+                }
+            }
+            AppState::Config(_) => {
+                // Take ownership of ConfigState to allow consuming it
+                let config =
+                    match std::mem::replace(&mut self.state, AppState::Error(String::new())) {
+                        AppState::Config(c) => c,
+                        _ => unreachable!(),
+                    };
+                let mut config = config;
+                let action = config.show(ui);
+                match action {
+                    ConfigAction::Save => {
+                        self.settings = config.into_settings();
+                        let _ = self.settings.save();
+                        let color = self
+                            .editor_color
+                            .unwrap_or_else(|| AppColor::from_rgb(0, 0, 0));
+                        let editor = EditorState::new(
+                            color,
+                            self.settings.default_color_space,
+                            self.settings.color_history.clone(),
+                        );
+                        self.state = AppState::Editor(editor);
+                    }
+                    ConfigAction::Cancel => {
+                        let _ = config.into_settings();
+                        let color = self
+                            .editor_color
+                            .unwrap_or_else(|| AppColor::from_rgb(0, 0, 0));
+                        let editor = EditorState::new(
+                            color,
+                            self.settings.default_color_space,
+                            self.settings.color_history.clone(),
+                        );
+                        self.state = AppState::Editor(editor);
+                    }
+                    ConfigAction::None => {
+                        self.state = AppState::Config(config);
+                    }
                 }
             }
             AppState::Error(msg) => {

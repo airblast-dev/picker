@@ -15,6 +15,7 @@ const COPY_ACTIONS: &[(&str, CopyFn)] = &[
 pub enum EditorAction {
     None,
     Done,
+    OpenSettings,
 }
 
 struct SliderSpec {
@@ -30,10 +31,15 @@ pub struct EditorState {
     hex_input: String,
     cached_rgb: (u8, u8, u8),
     cached_hex: String,
+    color_history: Vec<String>,
 }
 
 impl EditorState {
-    pub fn new(color: AppColor, default_color_space: ColorSpace) -> Self {
+    pub fn new(
+        color: AppColor,
+        default_color_space: ColorSpace,
+        color_history: Vec<String>,
+    ) -> Self {
         let active_tab = default_color_space;
         let hex_input = color.to_hex_without_hash();
         let mut state = Self {
@@ -42,9 +48,14 @@ impl EditorState {
             hex_input,
             cached_rgb: (0, 0, 0),
             cached_hex: String::new(),
+            color_history,
         };
         state.update_cache();
         state
+    }
+
+    pub fn color(&self) -> AppColor {
+        self.color
     }
 
     fn update_cache(&mut self) {
@@ -54,6 +65,7 @@ impl EditorState {
 
     pub fn show(&mut self, ui: &mut egui::Ui) -> EditorAction {
         let mut done = false;
+        let mut action = EditorAction::None;
 
         ui.ctx().input(|i| {
             if i.key_pressed(egui::Key::Escape) || i.key_pressed(egui::Key::Enter) {
@@ -147,18 +159,52 @@ impl EditorState {
                         }
                     });
 
-                    // ── Done button ───────────────────────────────────────────────
-                    if ui.button("Done").clicked() {
-                        done = true;
+                    // ── Color history swatches ──────────────────────────────────────
+                    if !self.color_history.is_empty() {
+                        ui.separator();
+                        ui.label("History:");
+                        let history = self.color_history.clone();
+                        ui.horizontal(|ui| {
+                            for hex in history.iter().rev() {
+                                let color = AppColor::from_hex(hex).unwrap_or_default();
+                                let (r, g, b) = color.to_rgb_u8();
+                                let size = egui::Vec2::new(24.0, 24.0);
+                                let (rect, response) =
+                                    ui.allocate_exact_size(size, egui::Sense::click());
+                                ui.painter().rect_filled(
+                                    rect,
+                                    2.0,
+                                    egui::Color32::from_rgb(r, g, b),
+                                );
+                                ui.painter().rect_stroke(
+                                    rect,
+                                    2.0,
+                                    egui::Stroke::new(1.0, ui.visuals().widgets.inactive.bg_fill),
+                                    egui::StrokeKind::Outside,
+                                );
+                                if response.clicked() {
+                                    self.color = color;
+                                    self.update_cache();
+                                    self.sync_hex();
+                                }
+                                response.on_hover_text(hex);
+                            }
+                        });
                     }
+
+                    // ── Done & Settings buttons ────────────────────────────────────
+                    ui.horizontal(|ui| {
+                        if ui.button("Done").clicked() {
+                            done = true;
+                        }
+                        if ui.button("⚙ Settings").clicked() {
+                            action = EditorAction::OpenSettings;
+                        }
+                    });
                 });
         });
 
-        if done {
-            EditorAction::Done
-        } else {
-            EditorAction::None
-        }
+        if done { EditorAction::Done } else { action }
     }
 
     // ── Slider helpers ─────────────────────────────────────────────────

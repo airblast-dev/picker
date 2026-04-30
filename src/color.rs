@@ -1,5 +1,6 @@
 // color.rs — color types and conversions module
 
+use crate::settings::CopyFormat;
 use palette::{FromColor, Hsl, Hsv, IntoColor, Lab, Oklch, Srgb};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -203,6 +204,17 @@ impl AppColor {
         let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
         let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
         Some(Self::from_rgb(r, g, b))
+    }
+
+    // ── Format dispatch ────────────────────────────────────────────────
+
+    pub fn to_format(&self, fmt: CopyFormat) -> String {
+        match fmt {
+            CopyFormat::Hex => self.to_hex(),
+            CopyFormat::CssRgb => self.to_css_rgb(),
+            CopyFormat::CssHsl => self.to_css_hsl(),
+            CopyFormat::Oklch => self.to_css_oklch(),
+        }
     }
 }
 
@@ -440,5 +452,31 @@ mod tests {
     fn hex_without_hash() {
         let color = AppColor::from_rgb(255, 0, 128);
         assert_eq!(color.to_hex_without_hash(), "FF0080");
+    }
+
+    // ── to_format ──────────────────────────────────────────────────────
+
+    #[test]
+    fn to_format_hex() {
+        let color = AppColor::from_rgb(255, 0, 128);
+        assert_eq!(color.to_format(CopyFormat::Hex), color.to_hex());
+    }
+
+    #[test]
+    fn to_format_css_rgb() {
+        let color = AppColor::from_rgb(255, 0, 128);
+        assert_eq!(color.to_format(CopyFormat::CssRgb), color.to_css_rgb());
+    }
+
+    #[test]
+    fn to_format_css_hsl() {
+        let color = AppColor::from_hsl(120.0, 50.0, 50.0);
+        assert_eq!(color.to_format(CopyFormat::CssHsl), color.to_css_hsl());
+    }
+
+    #[test]
+    fn to_format_oklch() {
+        let color = AppColor::from_oklch(0.5, 0.15, 180.0);
+        assert_eq!(color.to_format(CopyFormat::Oklch), color.to_css_oklch());
     }
 }
