@@ -206,6 +206,26 @@ impl AppColor {
         Some(Self::from_rgb(r, g, b))
     }
 
+    // ── Color harmony ──────────────────────────────────────────────────
+
+    pub fn complementary(&self) -> Self {
+        let (h, s, l) = self.to_hsl();
+        Self::from_hsl((h + 180.0) % 360.0, s, l)
+    }
+
+    pub fn triadic(&self) -> [Self; 2] {
+        let (h, s, l) = self.to_hsl();
+        [
+            Self::from_hsl((h + 120.0) % 360.0, s, l),
+            Self::from_hsl((h + 240.0) % 360.0, s, l),
+        ]
+    }
+
+    pub fn to_color32(&self) -> egui::Color32 {
+        let (r, g, b) = self.to_rgb_u8();
+        egui::Color32::from_rgb(r, g, b)
+    }
+
     // ── Format dispatch ────────────────────────────────────────────────
 
     pub fn to_format(&self, fmt: CopyFormat) -> String {

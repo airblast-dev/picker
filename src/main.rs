@@ -4,6 +4,7 @@ mod config;
 mod editor;
 mod picker;
 mod settings;
+mod style;
 
 use clap::Parser;
 use color::AppColor;
@@ -26,12 +27,38 @@ struct PickerApp {
 }
 
 fn setup_visuals(ctx: &egui::Context, theme: Theme) {
-    let visuals = match theme {
+    let mut visuals = match theme {
         Theme::Dark => egui::Visuals::dark(),
         Theme::Light => egui::Visuals::light(),
         Theme::System => egui::Visuals::dark(),
     };
+    visuals.window_corner_radius = egui::CornerRadius::same(style::CARD_ROUNDING);
+    visuals.window_shadow = egui::epaint::Shadow {
+        offset: [3, 3],
+        blur: 12,
+        spread: 4,
+        color: egui::Color32::from_black_alpha(50),
+    };
+    visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(style::BUTTON_ROUNDING);
+    visuals.widgets.hovered.corner_radius = egui::CornerRadius::same(style::BUTTON_ROUNDING);
+    visuals.widgets.active.corner_radius = egui::CornerRadius::same(style::BUTTON_ROUNDING);
     ctx.set_visuals(visuals);
+
+    let mut style = (*ctx.global_style()).clone();
+    style.spacing.item_spacing = egui::Vec2::new(8.0, 6.0);
+    style
+        .text_styles
+        .insert(egui::TextStyle::Body, egui::FontId::monospace(13.0));
+    style
+        .text_styles
+        .insert(egui::TextStyle::Button, egui::FontId::monospace(13.0));
+    style
+        .text_styles
+        .insert(egui::TextStyle::Heading, egui::FontId::monospace(18.0));
+    style
+        .text_styles
+        .insert(egui::TextStyle::Small, egui::FontId::monospace(10.0));
+    ctx.set_global_style(style);
 }
 
 fn apply_accent_color(ctx: &egui::Context, accent_color: Option<(u8, u8, u8)>) {
@@ -40,8 +67,16 @@ fn apply_accent_color(ctx: &egui::Context, accent_color: Option<(u8, u8, u8)>) {
         let c = egui::Color32::from_rgb(r, g, b);
         visuals.selection.bg_fill = c;
         visuals.hyperlink_color = c;
+        visuals.widgets.active.bg_fill = c;
+        visuals.widgets.hovered.bg_fill = adjust_alpha(c, 0.5);
+        visuals.widgets.active.fg_stroke = egui::Stroke::new(1.0, egui::Color32::WHITE);
         ctx.set_visuals(visuals);
     }
+}
+
+fn adjust_alpha(color: egui::Color32, alpha: f32) -> egui::Color32 {
+    let a = (alpha * 255.0).round() as u8;
+    egui::Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), a)
 }
 
 impl PickerApp {
@@ -249,14 +284,25 @@ impl eframe::App for PickerApp {
             }
             AppState::Error(msg) => {
                 egui::CentralPanel::default().show_inside(ui, |ui| {
-                    ui.vertical_centered(|ui| {
-                        ui.heading("Picker Error");
-                        ui.add_space(10.0);
-                        ui.label(msg.as_str());
-                        ui.add_space(10.0);
-                        if ui.button("Close").clicked() {
-                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-                        }
+                    style::card_frame(ui).show(ui, |ui| {
+                        ui.vertical_centered(|ui| {
+                            ui.add_space(8.0);
+                            ui.heading(egui::RichText::new("Picker Error").monospace().strong());
+                            ui.add_space(10.0);
+                            ui.label(egui::RichText::new(msg.as_str()).monospace());
+                            ui.add_space(10.0);
+                            if style::accent_button(
+                                ui,
+                                "Close",
+                                style::accent_color_or(
+                                    ui.ctx(),
+                                    egui::Color32::from_rgb(200, 60, 60),
+                                ),
+                            ) {
+                                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                            }
+                            ui.add_space(4.0);
+                        });
                     });
                 });
             }

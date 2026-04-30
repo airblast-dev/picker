@@ -330,13 +330,78 @@ impl PickerState {
 
         let mag_pos = cursor_logical + egui::Vec2::new(offset_x, offset_y);
 
+        let shadow_offset = 3.0;
+        let painter = ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Foreground,
+            egui::Id::new("magnifier_shadow"),
+        ));
+        painter.rect_filled(
+            egui::Rect::from_min_size(
+                mag_pos + egui::Vec2::new(shadow_offset, shadow_offset),
+                mag_logical_size,
+            ),
+            crate::style::CARD_ROUNDING,
+            egui::Color32::from_black_alpha(80),
+        );
+
         egui::Area::new(egui::Id::new("magnifier"))
             .fixed_pos(mag_pos)
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
+                let (rect, _) = ui.allocate_exact_size(mag_logical_size, egui::Sense::hover());
                 ui.add(
                     egui::Image::new(self.mag_texture.as_ref().unwrap())
                         .fit_to_exact_size(mag_logical_size),
+                );
+
+                let center_px = egui::Pos2::new(
+                    rect.min.x + (mg as f32 / 2.0) * zoom,
+                    rect.min.y + (mg as f32 / 2.0) * zoom,
+                );
+                let half_cell = zoom / 2.0;
+                let _cross_len = (mg as f32 / 2.0) * zoom;
+                let p = ui.painter();
+                p.line_segment(
+                    [
+                        egui::Pos2::new(center_px.x, rect.min.y),
+                        egui::Pos2::new(center_px.x, center_px.y - half_cell),
+                    ],
+                    egui::Stroke::new(1.0, egui::Color32::from_white_alpha(120)),
+                );
+                p.line_segment(
+                    [
+                        egui::Pos2::new(center_px.x, center_px.y + half_cell),
+                        egui::Pos2::new(center_px.x, rect.max.y),
+                    ],
+                    egui::Stroke::new(1.0, egui::Color32::from_white_alpha(120)),
+                );
+                p.line_segment(
+                    [
+                        egui::Pos2::new(rect.min.x, center_px.y),
+                        egui::Pos2::new(center_px.x - half_cell, center_px.y),
+                    ],
+                    egui::Stroke::new(1.0, egui::Color32::from_white_alpha(120)),
+                );
+                p.line_segment(
+                    [
+                        egui::Pos2::new(center_px.x + half_cell, center_px.y),
+                        egui::Pos2::new(rect.max.x, center_px.y),
+                    ],
+                    egui::Stroke::new(1.0, egui::Color32::from_white_alpha(120)),
+                );
+
+                p.rect_stroke(
+                    egui::Rect::from_center_size(center_px, egui::Vec2::new(zoom, zoom)),
+                    0.0,
+                    egui::Stroke::new(2.0, egui::Color32::WHITE),
+                    egui::StrokeKind::Outside,
+                );
+
+                p.rect_stroke(
+                    rect,
+                    crate::style::CARD_ROUNDING,
+                    egui::Stroke::new(2.0, egui::Color32::WHITE),
+                    egui::StrokeKind::Outside,
                 );
             });
 
@@ -347,52 +412,104 @@ impl PickerState {
         let (r, g, b) = self.current_color.to_rgb_u8();
         let hex = self.current_color.to_hex();
 
-        egui::Area::new(egui::Id::new("hex_label"))
-            .fixed_pos(mag_pos + egui::Vec2::new(0.0, mag_size.y + 4.0))
-            .order(egui::Order::Foreground)
-            .show(ctx, |ui| {
+        crate::style::floating_card(
+            ctx,
+            egui::Id::new("hex_label"),
+            mag_pos + egui::Vec2::new(0.0, mag_size.y + 4.0),
+            |ui| {
                 ui.horizontal(|ui| {
                     let (rect, _) =
-                        ui.allocate_exact_size(egui::Vec2::new(24.0, 24.0), egui::Sense::hover());
+                        ui.allocate_exact_size(egui::Vec2::new(28.0, 28.0), egui::Sense::hover());
                     ui.painter()
-                        .rect_filled(rect, 2.0, egui::Color32::from_rgb(r, g, b));
+                        .rect_filled(rect, 3.0, egui::Color32::from_rgb(r, g, b));
                     ui.painter().rect_stroke(
                         rect,
-                        2.0,
+                        3.0,
                         egui::Stroke::new(1.0, egui::Color32::WHITE),
                         egui::StrokeKind::Outside,
                     );
                     ui.label(
                         egui::RichText::new(&hex)
                             .monospace()
-                            .color(egui::Color32::WHITE)
-                            .background_color(egui::Color32::BLACK),
+                            .size(14.0)
+                            .color(egui::Color32::WHITE),
                     );
                 });
-            });
+            },
+        );
     }
 
     fn render_cursor_indicator(&self, ctx: &egui::Context, pps: f32) {
         let cursor_logical = egui::Pos2::new(self.cursor.x / pps, self.cursor.y / pps);
 
-        egui::Area::new(egui::Id::new("cursor_indicator"))
-            .fixed_pos(cursor_logical - egui::Vec2::new(12.0, 12.0))
-            .order(egui::Order::Foreground)
-            .show(ctx, |ui| {
-                let (rect, _) =
-                    ui.allocate_exact_size(egui::Vec2::new(24.0, 24.0), egui::Sense::hover());
-                let painter = ui.painter();
-                painter.circle_stroke(
-                    rect.center(),
-                    10.0,
-                    egui::Stroke::new(2.0, egui::Color32::WHITE),
-                );
-                painter.circle_stroke(
-                    rect.center(),
-                    10.0,
-                    egui::Stroke::new(1.0, egui::Color32::BLACK),
-                );
-            });
+        let painter = ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Foreground,
+            egui::Id::new("cursor_indicator"),
+        ));
+
+        let arm = 10.0;
+        let gap = 2.0;
+        let thickness = 1.5;
+
+        painter.line_segment(
+            [
+                egui::Pos2::new(cursor_logical.x - arm, cursor_logical.y),
+                egui::Pos2::new(cursor_logical.x - gap, cursor_logical.y),
+            ],
+            egui::Stroke::new(thickness, egui::Color32::WHITE),
+        );
+        painter.line_segment(
+            [
+                egui::Pos2::new(cursor_logical.x + gap, cursor_logical.y),
+                egui::Pos2::new(cursor_logical.x + arm, cursor_logical.y),
+            ],
+            egui::Stroke::new(thickness, egui::Color32::WHITE),
+        );
+        painter.line_segment(
+            [
+                egui::Pos2::new(cursor_logical.x, cursor_logical.y - arm),
+                egui::Pos2::new(cursor_logical.x, cursor_logical.y - gap),
+            ],
+            egui::Stroke::new(thickness, egui::Color32::WHITE),
+        );
+        painter.line_segment(
+            [
+                egui::Pos2::new(cursor_logical.x, cursor_logical.y + gap),
+                egui::Pos2::new(cursor_logical.x, cursor_logical.y + arm),
+            ],
+            egui::Stroke::new(thickness, egui::Color32::WHITE),
+        );
+
+        painter.line_segment(
+            [
+                egui::Pos2::new(cursor_logical.x - arm - 1.0, cursor_logical.y),
+                egui::Pos2::new(cursor_logical.x - gap, cursor_logical.y),
+            ],
+            egui::Stroke::new(thickness + 1.0, egui::Color32::BLACK),
+        );
+        painter.line_segment(
+            [
+                egui::Pos2::new(cursor_logical.x + gap, cursor_logical.y),
+                egui::Pos2::new(cursor_logical.x + arm + 1.0, cursor_logical.y),
+            ],
+            egui::Stroke::new(thickness + 1.0, egui::Color32::BLACK),
+        );
+        painter.line_segment(
+            [
+                egui::Pos2::new(cursor_logical.x, cursor_logical.y - arm - 1.0),
+                egui::Pos2::new(cursor_logical.x, cursor_logical.y - gap),
+            ],
+            egui::Stroke::new(thickness + 1.0, egui::Color32::BLACK),
+        );
+        painter.line_segment(
+            [
+                egui::Pos2::new(cursor_logical.x, cursor_logical.y + gap),
+                egui::Pos2::new(cursor_logical.x, cursor_logical.y + arm + 1.0),
+            ],
+            egui::Stroke::new(thickness + 1.0, egui::Color32::BLACK),
+        );
+
+        painter.circle_filled(cursor_logical, 1.5, egui::Color32::WHITE);
     }
 
     fn render_hud(&self, ctx: &egui::Context, screen_rect: egui::Rect) {
@@ -405,16 +522,17 @@ impl PickerState {
             }
         };
 
-        egui::Area::new(egui::Id::new("picker_hud"))
-            .fixed_pos(screen_rect.min + egui::Vec2::new(10.0, 10.0))
-            .order(egui::Order::Foreground)
-            .show(ctx, |ui| {
-                ui.set_width(200.0);
+        crate::style::floating_card(
+            ctx,
+            egui::Id::new("picker_hud"),
+            screen_rect.min + egui::Vec2::new(10.0, 10.0),
+            |ui| {
+                ui.set_width(180.0);
                 ui.label(
                     egui::RichText::new(format!("Mode: {mode_str}"))
                         .monospace()
-                        .color(egui::Color32::WHITE)
-                        .background_color(egui::Color32::BLACK),
+                        .size(12.0)
+                        .color(egui::Color32::WHITE),
                 );
                 ui.label(
                     egui::RichText::new(format!(
@@ -422,16 +540,24 @@ impl PickerState {
                         self.cursor.x, self.cursor.y
                     ))
                     .monospace()
-                    .color(egui::Color32::WHITE)
-                    .background_color(egui::Color32::BLACK),
+                    .size(12.0)
+                    .color(egui::Color32::WHITE),
                 );
-                ui.label(
-                    egui::RichText::new(format!("Color: {}", self.current_color.to_hex()))
-                        .monospace()
-                        .color(egui::Color32::WHITE)
-                        .background_color(egui::Color32::BLACK),
-                );
-            });
+                let (r, g, b) = self.current_color.to_rgb_u8();
+                ui.horizontal(|ui| {
+                    let (rect, _) =
+                        ui.allocate_exact_size(egui::Vec2::new(12.0, 12.0), egui::Sense::hover());
+                    ui.painter()
+                        .rect_filled(rect, 2.0, egui::Color32::from_rgb(r, g, b));
+                    ui.label(
+                        egui::RichText::new(format!("Color: {}", self.current_color.to_hex()))
+                            .monospace()
+                            .size(12.0)
+                            .color(egui::Color32::WHITE),
+                    );
+                });
+            },
+        );
     }
 
     fn render_overlays(&self, ctx: &egui::Context, pps: f32) {
@@ -450,12 +576,17 @@ impl PickerState {
                     egui::Order::Foreground,
                     egui::Id::new("radius_overlay"),
                 ));
+                painter.rect_filled(
+                    rect,
+                    0.0,
+                    egui::Color32::from_rgba_unmultiplied(255, 255, 255, 25),
+                );
                 painter.rect_stroke(
                     rect,
                     0.0,
                     egui::Stroke::new(
                         1.0,
-                        egui::Color32::from_rgba_unmultiplied(255, 255, 255, 128),
+                        egui::Color32::from_rgba_unmultiplied(255, 255, 255, 160),
                     ),
                     egui::StrokeKind::Outside,
                 );
@@ -494,12 +625,17 @@ impl PickerState {
                     let center = egui::Pos2::new(px as f32 / pps, py as f32 / pps);
                     painter.circle_filled(
                         center,
-                        3.0,
+                        7.0,
+                        egui::Color32::from_rgba_unmultiplied(255, 255, 0, 60),
+                    );
+                    painter.circle_filled(
+                        center,
+                        4.0,
                         egui::Color32::from_rgba_unmultiplied(255, 255, 0, 200),
                     );
                     painter.circle_stroke(
                         center,
-                        3.0,
+                        4.0,
                         egui::Stroke::new(1.0, egui::Color32::BLACK),
                     );
                 }
