@@ -60,6 +60,8 @@ impl PickerState {
             return PickerAction::Cancel;
         }
 
+        ctx.set_cursor_icon(egui::CursorIcon::None);
+
         let action = self.handle_input(ctx);
         if action == PickerAction::Cancel {
             return action;
@@ -80,7 +82,6 @@ impl PickerState {
         self.render_hex_label(ctx, mag_pos, mag_size);
         self.render_hud(ctx, screen_rect);
         self.render_overlays(ctx, pps);
-        self.render_cursor_indicator(ctx, pps);
 
         action
     }
@@ -281,7 +282,7 @@ impl PickerState {
     fn render_magnifier(
         &mut self,
         ctx: &egui::Context,
-        screen_rect: egui::Rect,
+_screen_rect: egui::Rect,
         pps: f32,
     ) -> (egui::Pos2, egui::Vec2) {
         let mg = self.magnifier_size;
@@ -317,56 +318,20 @@ impl PickerState {
         let cursor_logical = egui::Pos2::new(self.cursor.x / pps, self.cursor.y / pps);
         let mag_logical_size = egui::Vec2::new(mg as f32 * zoom, mg as f32 * zoom);
 
-        let offset_x = if cursor_logical.x + 20.0 + mag_logical_size.x > screen_rect.max.x {
-            -(mag_logical_size.x + 20.0)
-        } else {
-            20.0
-        };
-        let offset_y = if cursor_logical.y - 20.0 - mag_logical_size.y < screen_rect.min.y {
-            20.0
-        } else {
-            -(mag_logical_size.y + 20.0)
-        };
-
-        let mag_pos = cursor_logical + egui::Vec2::new(offset_x, offset_y);
-
-        let shadow_offset = 3.0;
-        let painter = ctx.layer_painter(egui::LayerId::new(
-            egui::Order::Foreground,
-            egui::Id::new("magnifier_shadow"),
-        ));
-        painter.rect_filled(
-            egui::Rect::from_min_size(
-                mag_pos + egui::Vec2::new(shadow_offset, shadow_offset),
-                mag_logical_size,
-            ),
-            crate::style::CARD_ROUNDING,
-            egui::Color32::from_black_alpha(80),
-        );
+        let mag_pos = cursor_logical - egui::Vec2::new(mag_logical_size.x / 2.0, mag_logical_size.y / 2.0);
 
         egui::Area::new(egui::Id::new("magnifier"))
             .fixed_pos(mag_pos)
             .order(egui::Order::Foreground)
             .show(ctx, |ui| {
                 let (rect, _) = ui.allocate_exact_size(mag_logical_size, egui::Sense::hover());
-                ui.add(
-                    egui::Image::new(self.mag_texture.as_ref().unwrap())
-                        .fit_to_exact_size(mag_logical_size),
-                );
 
-                let center_px = egui::Pos2::new(
-                    rect.min.x + (mg as f32 / 2.0) * zoom,
-                    rect.min.y + (mg as f32 / 2.0) * zoom,
-                );
+                let img = egui::Image::new(self.mag_texture.as_ref().unwrap())
+                    .fit_to_exact_size(mag_logical_size);
+                img.paint_at(ui, rect);
 
                 let p = ui.painter();
-
-                p.rect_stroke(
-                    egui::Rect::from_center_size(center_px, egui::Vec2::new(zoom, zoom)),
-                    0.0,
-                    egui::Stroke::new(2.0, egui::Color32::WHITE),
-                    egui::StrokeKind::Outside,
-                );
+                let center = rect.center();
 
                 p.rect_stroke(
                     rect,
@@ -374,6 +339,16 @@ impl PickerState {
                     egui::Stroke::new(2.0, egui::Color32::WHITE),
                     egui::StrokeKind::Outside,
                 );
+
+                let (cr, cg, cb) = self.current_color.to_rgb_u8();
+                let neg = egui::Color32::from_rgb(255 - cr, 255 - cg, 255 - cb);
+                p.rect_stroke(
+                    egui::Rect::from_center_size(center, egui::Vec2::splat(zoom)),
+                    0.0,
+                    egui::Stroke::new(2.0, neg),
+                    egui::StrokeKind::Outside,
+                );
+                p.circle_filled(center, 2.0, neg);
             });
 
         (mag_pos, mag_logical_size)
@@ -410,63 +385,7 @@ impl PickerState {
         );
     }
 
-    fn render_cursor_indicator(&self, ctx: &egui::Context, pps: f32) {
-        let cursor_logical = egui::Pos2::new(self.cursor.x / pps, self.cursor.y / pps);
-
-        let painter = ctx.layer_painter(egui::LayerId::new(
-            egui::Order::Foreground,
-            egui::Id::new("cursor_indicator"),
-        ));
-
-        let arm = 10.0;
-        let gap = 2.0;
-
-        painter.line_segment(
-            [
-                egui::Pos2::new(cursor_logical.x - arm - 1.0, cursor_logical.y),
-                egui::Pos2::new(cursor_logical.x + arm + 1.0, cursor_logical.y),
-            ],
-            egui::Stroke::new(3.0, egui::Color32::from_black_alpha(180)),
-        );
-        painter.line_segment(
-            [
-                egui::Pos2::new(cursor_logical.x, cursor_logical.y - arm - 1.0),
-                egui::Pos2::new(cursor_logical.x, cursor_logical.y + arm + 1.0),
-            ],
-            egui::Stroke::new(3.0, egui::Color32::from_black_alpha(180)),
-        );
-
-        painter.line_segment(
-            [
-                egui::Pos2::new(cursor_logical.x - arm, cursor_logical.y),
-                egui::Pos2::new(cursor_logical.x - gap, cursor_logical.y),
-            ],
-            egui::Stroke::new(1.5, egui::Color32::WHITE),
-        );
-        painter.line_segment(
-            [
-                egui::Pos2::new(cursor_logical.x + gap, cursor_logical.y),
-                egui::Pos2::new(cursor_logical.x + arm, cursor_logical.y),
-            ],
-            egui::Stroke::new(1.5, egui::Color32::WHITE),
-        );
-        painter.line_segment(
-            [
-                egui::Pos2::new(cursor_logical.x, cursor_logical.y - arm),
-                egui::Pos2::new(cursor_logical.x, cursor_logical.y - gap),
-            ],
-            egui::Stroke::new(1.5, egui::Color32::WHITE),
-        );
-        painter.line_segment(
-            [
-                egui::Pos2::new(cursor_logical.x, cursor_logical.y + gap),
-                egui::Pos2::new(cursor_logical.x, cursor_logical.y + arm),
-            ],
-            egui::Stroke::new(1.5, egui::Color32::WHITE),
-        );
-
-        painter.circle_filled(cursor_logical, 1.5, egui::Color32::WHITE);
-    }
+    
 
     fn render_hud(&self, ctx: &egui::Context, screen_rect: egui::Rect) {
         let mode_str = match self.sampling_mode {
