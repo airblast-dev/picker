@@ -156,7 +156,7 @@ impl PickerState {
             // Mode-specific click handling
             match self.sampling_mode {
                 SamplingMode::SinglePixel | SamplingMode::Radius => {
-                    if i.pointer.primary_clicked() {
+                    if i.pointer.primary_clicked() || i.key_pressed(egui::Key::Enter) {
                         action = PickerAction::Picked;
                     }
                 }
@@ -316,8 +316,19 @@ impl PickerState {
 
         let cursor_logical = egui::Pos2::new(self.cursor.x / pps, self.cursor.y / pps);
         let mag_logical_size = egui::Vec2::new(mg as f32 * zoom, mg as f32 * zoom);
-        let mag_offset = egui::Vec2::new(20.0, -(mag_logical_size.y + 20.0));
-        let mag_pos = (cursor_logical + mag_offset).max(screen_rect.min);
+
+        let offset_x = if cursor_logical.x + 20.0 + mag_logical_size.x > screen_rect.max.x {
+            -(mag_logical_size.x + 20.0)
+        } else {
+            20.0
+        };
+        let offset_y = if cursor_logical.y - 20.0 - mag_logical_size.y < screen_rect.min.y {
+            20.0
+        } else {
+            -(mag_logical_size.y + 20.0)
+        };
+
+        let mag_pos = cursor_logical + egui::Vec2::new(offset_x, offset_y);
 
         egui::Area::new(egui::Id::new("magnifier"))
             .fixed_pos(mag_pos)

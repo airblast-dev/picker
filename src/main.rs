@@ -268,7 +268,7 @@ impl eframe::App for PickerApp {
 #[command(
     name = "picker",
     about = "Wayland color picker",
-    after_help = "In picker mode, click to pick a color, Escape to cancel.\n\
+    after_help = "In picker mode, click or Enter to pick a color, Escape to cancel.\n\
                   In the editor, press Enter/Done to confirm, Escape to cancel.\n\n\
                   Settings are saved to ~/.config/picker/settings.toml\n\n\
                   To make the editor float on tiling compositors, add a window rule:\n\
