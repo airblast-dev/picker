@@ -49,7 +49,7 @@ impl PickerState {
 
         self.ensure_bg_texture(ctx);
 
-        let screen_rect = ctx.screen_rect();
+        let screen_rect = ctx.content_rect();
         let pps = ctx.pixels_per_point();
 
         self.render_background(ctx, screen_rect, pps);
@@ -213,6 +213,7 @@ impl PickerState {
                         rect,
                         2.0,
                         egui::Stroke::new(1.0, egui::Color32::WHITE),
+                        egui::StrokeKind::Outside,
                     );
                     ui.label(
                         egui::RichText::new(&hex)

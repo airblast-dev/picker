@@ -50,10 +50,10 @@ impl PickerApp {
 }
 
 impl eframe::App for PickerApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         match &mut self.state {
             AppState::Picker(picker) => {
-                let action = picker.show(ctx);
+                let action = picker.show(ui.ctx());
                 match action {
                     PickerAction::None => {}
                     PickerAction::Picked => {
@@ -75,34 +75,38 @@ impl eframe::App for PickerApp {
 
                         match std::process::Command::new(&exe).arg("-c").arg(&hex).spawn() {
                             Ok(_) => {
-                                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                             }
                             Err(_) => {
                                 let editor =
                                     EditorState::new(color, self.settings.default_color_space);
                                 self.state = AppState::Editor(editor);
-                                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
-                                ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(true));
-                                ctx.send_viewport_cmd(egui::ViewportCommand::Resizable(true));
-                                ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(
-                                    egui::Vec2::new(250.0, 300.0),
-                                ));
+                                ui.ctx()
+                                    .send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
+                                ui.ctx()
+                                    .send_viewport_cmd(egui::ViewportCommand::Decorations(true));
+                                ui.ctx()
+                                    .send_viewport_cmd(egui::ViewportCommand::Resizable(true));
+                                ui.ctx()
+                                    .send_viewport_cmd(egui::ViewportCommand::MinInnerSize(
+                                        egui::Vec2::new(250.0, 300.0),
+                                    ));
                                 let size = self.settings.editor_window_size;
-                                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(
+                                ui.ctx().send_viewport_cmd(egui::ViewportCommand::InnerSize(
                                     egui::Vec2::new(size.0, size.1),
                                 ));
                             }
                         }
                     }
                     PickerAction::Cancel => {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                     }
                 }
             }
             AppState::Editor(editor) => {
-                let action = editor.show(ctx);
+                let action = editor.show(ui);
                 if action == EditorAction::Done {
-                    let (pos, size) = ctx.input(|i| {
+                    let (pos, size) = ui.ctx().input(|i| {
                         let outer = i.viewport().outer_rect;
                         let inner = i.viewport().inner_rect;
                         (outer.map(|r| r.min), inner.map(|r| r.size()))
@@ -112,18 +116,18 @@ impl eframe::App for PickerApp {
                         self.settings.editor_window_size = (s.x, s.y);
                     }
                     let _ = self.settings.save();
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             }
             AppState::Error(msg) => {
-                egui::CentralPanel::default().show(ctx, |ui| {
+                egui::CentralPanel::default().show_inside(ui, |ui| {
                     ui.vertical_centered(|ui| {
                         ui.heading("Picker Error");
                         ui.add_space(10.0);
                         ui.label(msg.as_str());
                         ui.add_space(10.0);
                         if ui.button("Close").clicked() {
-                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                         }
                     });
                 });

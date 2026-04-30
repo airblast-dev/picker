@@ -52,17 +52,16 @@ impl EditorState {
         self.cached_hex = self.color.to_hex();
     }
 
-    pub fn show(&mut self, ctx: &egui::Context) -> EditorAction {
+    pub fn show(&mut self, ui: &mut egui::Ui) -> EditorAction {
         let mut done = false;
 
-        // Keyboard shortcuts
-        ctx.input(|i| {
+        ui.ctx().input(|i| {
             if i.key_pressed(egui::Key::Escape) || i.key_pressed(egui::Key::Enter) {
                 done = true;
             }
         });
 
-        egui::CentralPanel::default().show(ctx, |ui| {
+        egui::CentralPanel::default().show_inside(ui, |ui| {
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
@@ -99,7 +98,7 @@ impl EditorState {
                             self.update_cache();
                         }
                         if ui.button("Copy").clicked() {
-                            ctx.copy_text(self.cached_hex.clone());
+                            ui.ctx().copy_text(self.cached_hex.clone());
                         }
                     });
 
@@ -143,7 +142,7 @@ impl EditorState {
                     ui.horizontal(|ui| {
                         for (label, fmt) in COPY_ACTIONS {
                             if ui.button(*label).clicked() {
-                                ctx.copy_text(fmt(&self.color));
+                                ui.ctx().copy_text(fmt(&self.color));
                             }
                         }
                     });

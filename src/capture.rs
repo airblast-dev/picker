@@ -61,7 +61,7 @@ pub fn capture_screen() -> Result<CaptureBuffer, CaptureError> {
 
     let width = image.width();
     let height = image.height();
-    let pixels = image.into_raw();
+    let pixels = image.to_rgba8().into_raw();
 
     Ok(CaptureBuffer {
         pixels,
